@@ -1,9 +1,11 @@
 package acl_test
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +15,8 @@ import (
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
+	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -38,14 +42,14 @@ func usersTable(name string) db.Migration {
 func options() laravel.Options {
 	return laravel.Options{
 		Packages:   []laravel.Package{acl.New()},
-		Drivers:    []db.Driver{sqlite.Driver},
+		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
 		Migrations: []db.Migration{usersTable("users")},
 	}
 }
 
 func newApp(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
-	defaults := []laraveltest.Option{laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:", "CACHE_STORE": "memory"}), laraveltest.RefreshDatabase}
+	defaults := []laraveltest.Option{laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("ACL_TEST_DATABASE_URL"), "sqlite::memory:"), "CACHE_STORE": "memory"}), laraveltest.RefreshDatabase}
 	return laraveltest.New(t, options(), append(defaults, with...)...)
 }
 
@@ -281,7 +285,7 @@ func TestCatalogIsolatedOnNamedConnection(t *testing.T) {
 }
 
 func TestCustomUserTableAndCascades(t *testing.T) {
-	client := newApp(t, laraveltest.Env(map[string]string{"ACL_USERS_TABLE": "accounts"}), laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
+	client := newApp(t, laraveltest.Env(map[string]string{"ACL_USERS_TABLE": "accounts", "DATABASE_URL": "sqlite::memory:"}), laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
 		o.Migrations = []db.Migration{usersTable("accounts")}
 	}))
 	ctx := client.Context()
@@ -299,4 +303,29 @@ func TestCustomUserTableAndCascades(t *testing.T) {
 	client.AssertDatabaseEmpty("role_user").AssertDatabaseEmpty("permission_user").AssertDatabaseCount("permission_role", 1)
 	check(t, model.Delete(ctx, &r))
 	client.AssertDatabaseEmpty("permission_role").AssertDatabaseCount("permissions", 1)
+}
+
+func TestDuplicateResourcesAndFailedSyncOnDriver(t *testing.T) {
+	c := newApp(t)
+	ctx := c.Context()
+	want, _, _ := strings.Cut(cmp.Or(os.Getenv("ACL_TEST_DATABASE_URL"), "sqlite:"), ":")
+	equal(t, db.From(ctx).Dialect().String(), want)
+	u, role, posts := createPostsFixture(t, ctx)
+	repeat, err := acl.CreateResource(ctx, "Posts")
+	check(t, err)
+	equal(t, len(repeat), 0)
+	check(t, model.Delete(ctx, &posts[0]))
+	one, err := acl.CreateResource(ctx, "Posts", true)
+	check(t, err)
+	equal(t, len(one), 1)
+	equal(t, one[0].System, true)
+	check(t, acl.AttachRole(ctx, u, role))
+	check(t, acl.GrantPermission(ctx, role, posts[1]))
+	bad := []int64{posts[2].ID, 99999999}
+	if _, err := acl.SyncPermissions(ctx, role, bad); err == nil {
+		t.Fatal("missing permission was accepted")
+	}
+	c.AssertDatabaseCount("permission_role", 1).AssertDatabaseHas("permission_role", db.Values{"role_id": role.ID, "permission_id": posts[1].ID})
+	check(t, model.Delete(ctx, &role))
+	c.AssertDatabaseEmpty("role_user").AssertDatabaseEmpty("permission_role")
 }

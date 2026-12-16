@@ -23,6 +23,37 @@ jobs:
     name: Module checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: acl
+          POSTGRES_USER: acl
+          POSTGRES_PASSWORD: test
+        ports: ['15432:5432']
+        options: >-
+          --health-cmd="pg_isready -U acl -d acl"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: acl
+          MARIADB_ROOT_PASSWORD: test
+          MARIADB_ROOT_HOST: '%'
+        ports: ['13307:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: acl
+          MYSQL_ROOT_PASSWORD: test
+          MYSQL_ROOT_HOST: '%'
+        ports: ['13306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest"
+          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,5 +75,17 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go test -race ./...
+      - name: Test PostgreSQL
+        env:
+          ACL_TEST_DATABASE_URL: postgres://acl:test@127.0.0.1:15432/acl?sslmode=disable
+        run: go test -count=1 ./...
+      - name: Test MariaDB
+        env:
+          ACL_TEST_DATABASE_URL: mariadb://root:test@127.0.0.1:13307/acl
+        run: go test -count=1 ./...
+      - name: Test MySQL
+        env:
+          ACL_TEST_DATABASE_URL: mysql://root:test@127.0.0.1:13306/acl
+        run: go test -count=1 ./...
       - name: Test release helpers
         run: python3 -B -m unittest discover -s .github/scripts
