@@ -17,7 +17,16 @@ type state struct {
 	RoleRows                           int  `json:"role_rows"`
 }
 
+type denial struct {
+	Status  int
+	Type    string
+	Body    map[string]any
+	Message string
+}
+
 type contract struct {
+	Role, Permission, Any   denial
+	Policy                  []bool
 	Resource                []acl.Permission
 	Labels                  [][3]string
 	Repeat                  int

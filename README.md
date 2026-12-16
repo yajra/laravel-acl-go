@@ -12,6 +12,12 @@ Use `acl.User(id)` for a user from your application. Attach roles with `acl.Atta
 
 `acl.SyncRoles(ctx, user, roles)` and `acl.SyncPermissions(ctx, role, permissions)` replace existing links in a transaction. Pass `false` as the last argument to retain unlisted links. `acl.AccessFor(ctx, id)` returns an access snapshot. `acl.HavingRoles(model.Query[User](), role, "editor")` applies a mixed role filter to an existing query.
 
+## Routes and views
+
+Run the application's authentication guard before the ACL middleware. Use `route.Get("/posts/create", create).Middleware(acl.RequirePermission("create-posts"))` for a Gate check. `acl.RequireRole("editor|admin")` accepts either role. `acl.RequireAnyPermission("create-posts,update-posts")` checks inherited permissions only.
+
+For a native policy use `auth.Authorize(r, acl.Ability[models.User]("create-posts"))`. Template helpers include `{{if aclRole "editor"}}`, `{{if aclCanAtLeast "create-posts"}}` and `{{if aclCan "create-posts"}}`.
+
 ## Access snapshots
 
 ```go

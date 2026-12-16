@@ -3,6 +3,7 @@ package acl
 import (
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -16,6 +17,11 @@ import (
 
 // Config holds package settings. New reads environment defaults before applying overrides.
 type Config struct {
+	// RoleOnly selects HasRole semantics for Gate checks instead of the
+	// default HasRoleAndPermission semantics.
+	RoleOnly bool
+	// Policies maps Class@method slugs to explicit application handlers.
+	Policies     map[string]Policy
 	UsersTable   string
 	Migrations   bool
 	CacheEnabled bool
@@ -53,6 +59,8 @@ var tableName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 func (p *Package) Register(app *laravel.Registrar) error {
 	env := app.Env()
 	cfg := Config{
+		RoleOnly:     env.Bool("ACL_ROLE_ONLY", false),
+		Policies:     make(map[string]Policy),
 		UsersTable:   env.String("ACL_USERS_TABLE", "users"),
 		Migrations:   env.Bool("ACL_MIGRATIONS", true),
 		CacheEnabled: env.Bool("ACL_CACHE_ENABLED", true),
@@ -68,6 +76,12 @@ func (p *Package) Register(app *laravel.Registrar) error {
 	if cfg.CacheEnabled && (strings.TrimSpace(cfg.CacheKey) == "" || cfg.CacheTTL <= 0) {
 		return fmt.Errorf("acl: set a non-empty ACL_CACHE_KEY and positive CacheTTL")
 	}
+	for key, policy := range cfg.Policies {
+		if !strings.Contains(key, "@") || policy == nil {
+			return fmt.Errorf("acl: invalid policy %q, expected Class@method and a handler", key)
+		}
+	}
+	cfg.Policies = maps.Clone(cfg.Policies)
 	service := &Service{config: cfg}
 	database := app.Config().Database
 	for name := range database.Connections {
@@ -76,6 +90,7 @@ func (p *Package) Register(app *laravel.Registrar) error {
 		}
 	}
 	app.Services(service)
+	app.ViewFuncs(service.viewFuncs)
 	if cfg.Migrations {
 		app.Migrations(migrations.For(cfg.UsersTable)...)
 	}

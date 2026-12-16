@@ -91,32 +91,32 @@
         false,
         true
     ],
-    "role": [
-        401,
-        "application/json",
-        {
+    "role": {
+        "status": 401,
+        "type": "application/json",
+        "body": {
             "error": {
                 "status_code": 401,
                 "code": "INSUFFICIENT_PERMISSIONS",
                 "description": "You are not authorized to access this resource."
             }
         }
-    ],
-    "permission": [
-        401,
-        "application/json",
-        {
+    },
+    "permission": {
+        "status": 401,
+        "type": "application/json",
+        "body": {
             "error": {
                 "status_code": 401,
                 "code": "INSUFFICIENT_PERMISSIONS",
                 "description": "You are not authorized to access this resource."
             }
         }
-    ],
-    "any": [
-        403,
-        "You are not allowed to view this content!"
-    ],
+    },
+    "any": {
+        "status": 403,
+        "message": "You are not allowed to view this content!"
+    },
     "states": [
         {
             "roles": [
@@ -285,5 +285,10 @@
     "empty_scopes": [
         3,
         0
+    ],
+    "policy": [
+        true,
+        false,
+        false
     ]
 }

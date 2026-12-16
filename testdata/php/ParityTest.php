@@ -38,12 +38,16 @@ final class ParityTest extends TestCase
         $next = fn () => $this->fail('Unexpected guest access');
         foreach (['role' => new RoleMiddleware, 'permission' => new PermissionMiddleware] as $name => $guard) {
             $response = $guard->handle($request, $next, $p);
-            $data[$name] = [$response->getStatusCode(), $response->headers->get('Content-Type'), $response->getData(true)];
+            $data[$name] = [
+                'status' => $response->getStatusCode(),
+                'type' => $response->headers->get('Content-Type'),
+                'body' => $response->getData(true),
+            ];
         }
         try {
             (new CanAtLeastMiddleware)->handle($request, $next, $p);
         } catch (HttpException $error) {
-            $data['any'] = [$error->getStatusCode(), $error->getMessage()];
+            $data['any'] = ['status' => $error->getStatusCode(), 'message' => $error->getMessage()];
         }
 
         $user = $this->createUser('editor');
@@ -93,11 +97,26 @@ final class ParityTest extends TestCase
         $entity->user_id = 'id';
         $data['owns'][] = $user->owns($entity);
         $data['empty_scopes'] = [User::havingRoles([])->count(), User::havingRolesBySlugs([])->count()];
+        $policy = Permission::create(['name' => 'posts.edit', 'slug' => PostPolicy::class.'@edit']);
+        $data['policy'] = [
+            $user->can($policy->name, [$user->id]),
+            $user->can($policy->name, [$user->id + 1]),
+            $user->can($policy->slug),
+        ];
+        $this->assertSame([true, false, false], $data['policy']);
         $this->assertCount(8, $data['states']);
         $this->assertSame(2, $data['revoked']);
-        $this->assertSame(403, $data['any'][0]);
+        $this->assertSame(403, $data['any']['status']);
 
         $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
         file_put_contents(__DIR__.'/../php.json', $json);
+    }
+}
+
+final class PostPolicy
+{
+    public function edit(User $user, int $owner): bool
+    {
+        return $user->id === $owner;
     }
 }

@@ -19,15 +19,19 @@ func AccessFor(ctx context.Context, userID int64) (Access, error) {
 	if err != nil {
 		return Access{}, err
 	}
-	inherited, err := db.Table("role_user").
-		Join("permission_role", "permission_role.role_id", "=", "role_user.role_id").
-		Join("permissions", "permissions.id", "=", "permission_role.permission_id").
-		WhereEq("role_user.user_id", userID).OrderBy("role_user.id").OrderBy("permission_role.id").
-		Pluck[string](ctx, "permissions.slug")
+	inherited, err := inheritedPermissions(ctx, userID)
 	if err != nil {
 		return Access{}, err
 	}
 	return NewAccess(roles, direct, inherited), nil
+}
+
+func inheritedPermissions(ctx context.Context, userID int64) ([]string, error) {
+	return db.Table("role_user").
+		Join("permission_role", "permission_role.role_id", "=", "role_user.role_id").
+		Join("permissions", "permissions.id", "=", "permission_role.permission_id").
+		WhereEq("role_user.user_id", userID).OrderBy("role_user.id").OrderBy("permission_role.id").
+		Pluck[string](db.Writer(ctx), "permissions.slug")
 }
 
 // Guest reads the guest role's permissions for anonymous view checks.
