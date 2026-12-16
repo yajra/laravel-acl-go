@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      commit:
+        description: Full release commit to test
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  GOWORK: 'off'
+
+jobs:
+  check:
+    name: Module checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check formatting
+        shell: bash
+        run: |
+          files=$(git ls-files -z -- '*.go' ':!vendor/**' | xargs -0 -r gofmt -l)
+          if [[ -n "$files" ]]; then
+            printf 'Run gofmt on these files\n%s\n' "$files"
+            exit 1
+          fi
+      - run: go mod tidy -diff
+      - run: go mod verify
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go test -race ./...
+      - name: Test release helpers
+        run: python3 -B -m unittest discover -s .github/scripts
