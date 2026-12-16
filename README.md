@@ -6,6 +6,12 @@ Install with `go get github.com/yajra/laravel-acl-go@main`. Import `"github.com/
 
 Create permissions with `posts, err := acl.CreateResource(ctx, "Posts")`. The first call returns five rows from `viewAny-posts` through `delete-posts`. Subsequent calls only return new permissions. For individual roles and permissions use `model.Create`, `model.Update` and `model.Delete`. After a successful commit these refresh the metadata in `acl.From(ctx).Catalog(ctx)`. Run `acl.From(ctx).RefreshCatalog(ctx)` after a bulk or raw SQL edit.
 
+## Memberships and grants
+
+Use `acl.User(id)` for a user from your application. Attach roles with `acl.AttachRole(ctx, user, role)`, then grant a slug with `acl.GrantPermission(ctx, role, "create-posts")`. To grant it directly, pass the user instead of the role. Both functions also accept an integer ID, slug or named string constant as their last required argument.
+
+`acl.SyncRoles(ctx, user, roles)` and `acl.SyncPermissions(ctx, role, permissions)` replace existing links in a transaction. Pass `false` as the last argument to retain unlisted links. `acl.AccessFor(ctx, id)` returns an access snapshot. `acl.HavingRoles(model.Query[User](), role, "editor")` applies a mixed role filter to an existing query.
+
 ## Access snapshots
 
 ```go
