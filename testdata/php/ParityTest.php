@@ -16,6 +16,12 @@ use Yajra\Acl\Tests\Models\User;
 // Run using the upstream package's Testbench configuration and autoloader.
 final class ParityTest extends TestCase
 {
+    protected function seedDatabase(): void
+    {
+        $this->travelTo('2026-12-16 00:00:00');
+        parent::seedDatabase();
+    }
+
     public function test_capture_acl_contract(): void
     {
         $posts = Permission::createResource('Posts');
@@ -110,6 +116,27 @@ final class ParityTest extends TestCase
 
         $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
         file_put_contents(__DIR__.'/../php.json', $json);
+        $this->exportSqlite();
+    }
+
+    // Capture only the six Testbench tables, including the original DDL and pivot timestamps.
+    private function exportSqlite(): void
+    {
+        $tables = ['users', 'roles', 'permissions', 'role_user', 'permission_user', 'permission_role'];
+        $ddl = DB::table('sqlite_master')->whereIn('tbl_name', $tables)->whereNotNull('sql')
+            ->orderBy('rowid')->pluck('sql');
+        $pdo = DB::connection()->getPdo();
+        foreach ($tables as $table) {
+            foreach (DB::table($table)->orderBy('id')->get() as $row) {
+                $values = array_map(fn ($value) => match (true) {
+                    is_null($value) => 'NULL',
+                    is_int($value) => (string) $value,
+                    default => $pdo->quote($value),
+                }, (array) $row);
+                $ddl->push('insert into "'.$table.'" values ('.implode(', ', $values).')');
+            }
+        }
+        file_put_contents(__DIR__.'/../laravel.sql', $ddl->implode(";\n").";\n");
     }
 }
 
