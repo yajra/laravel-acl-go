@@ -18,6 +18,12 @@ type state struct {
 }
 
 type contract struct {
+	Resource                []acl.Permission
+	Labels                  [][3]string
+	Repeat                  int
+	CacheCount              int `json:"cache_count"`
+	Revoked                 int
+	EmptyScopes             []int `json:"empty_scopes"`
 	States                  []state
 	Guest, Duplicates, Owns []bool
 }

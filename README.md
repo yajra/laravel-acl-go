@@ -1,6 +1,12 @@
 # Laravel ACL for Go
 
-Role and permission checks ported from [yajra/laravel-acl 13.1.0](https://github.com/yajra/laravel-acl/tree/636ef430ea64110f62c435ba65214592a07d079d). Requires Go 1.27.
+Role and permission checks ported from [yajra/laravel-acl 13.1.0](https://github.com/yajra/laravel-acl/tree/636ef430ea64110f62c435ba65214592a07d079d). Requires Go 1.27 and Laravel for Go v0.3.0.
+
+Install with `go get github.com/yajra/laravel-acl-go@main`. Import `"github.com/yajra/laravel-acl-go"` as `acl` and append `acl.New()` to `laravel.Options.Packages` in `bootstrap/app.go`. Your application supplies its database driver and an integer `users.id` before the ACL migrations. Run `laravel migrate`.
+
+Create permissions with `posts, err := acl.CreateResource(ctx, "Posts")`. The first call returns five rows from `viewAny-posts` through `delete-posts`. Subsequent calls only return new permissions. For individual roles and permissions use `model.Create`, `model.Update` and `model.Delete`. After a successful commit these refresh the metadata in `acl.From(ctx).Catalog(ctx)`. Run `acl.From(ctx).RefreshCatalog(ctx)` after a bulk or raw SQL edit.
+
+## Access snapshots
 
 ```go
 import "github.com/yajra/laravel-acl-go"
