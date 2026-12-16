@@ -1,0 +1,289 @@
+{
+    "resource": [
+        {
+            "name": "View Any Posts",
+            "slug": "viewAny-posts",
+            "resource": "Posts",
+            "system": false
+        },
+        {
+            "name": "View Posts",
+            "slug": "view-posts",
+            "resource": "Posts",
+            "system": false
+        },
+        {
+            "name": "Create Posts",
+            "slug": "create-posts",
+            "resource": "Posts",
+            "system": false
+        },
+        {
+            "name": "Update Posts",
+            "slug": "update-posts",
+            "resource": "Posts",
+            "system": false
+        },
+        {
+            "name": "Delete Posts",
+            "slug": "delete-posts",
+            "resource": "Posts",
+            "system": false
+        }
+    ],
+    "repeat": 0,
+    "cache_count": 10,
+    "labels": [
+        [
+            "blog ARTICLES",
+            "Blog Articles",
+            "blog-articles"
+        ],
+        [
+            "Résumé Forms",
+            "Résumé Forms",
+            "resume-forms"
+        ],
+        [
+            "Café / users",
+            "Café / Users",
+            "cafe-users"
+        ],
+        [
+            "Sales@HQ",
+            "Sales@Hq",
+            "sales-at-hq"
+        ],
+        [
+            "user_reports",
+            "User_Reports",
+            "user-reports"
+        ],
+        [
+            "PDF.v2",
+            "Pdf.v2",
+            "pdfv2"
+        ],
+        [
+            "Foo&Bar",
+            "Foo&Bar",
+            "foobar"
+        ],
+        [
+            "DON'T stop",
+            "Don't Stop",
+            "dont-stop"
+        ],
+        [
+            "myNewProducts",
+            "Mynewproducts",
+            "mynewproducts"
+        ],
+        [
+            "Über-accounts",
+            "Über-Accounts",
+            "uber-accounts"
+        ]
+    ],
+    "guest": [
+        true,
+        false,
+        false,
+        true
+    ],
+    "role": [
+        401,
+        "application/json",
+        {
+            "error": {
+                "status_code": 401,
+                "code": "INSUFFICIENT_PERMISSIONS",
+                "description": "You are not authorized to access this resource."
+            }
+        }
+    ],
+    "permission": [
+        401,
+        "application/json",
+        {
+            "error": {
+                "status_code": 401,
+                "code": "INSUFFICIENT_PERMISSIONS",
+                "description": "You are not authorized to access this resource."
+            }
+        }
+    ],
+    "any": [
+        403,
+        "You are not allowed to view this content!"
+    ],
+    "states": [
+        {
+            "roles": [
+                "editor"
+            ],
+            "direct": [],
+            "inherited": [],
+            "combined": [],
+            "can": false,
+            "any": false,
+            "access": false,
+            "has_role": true,
+            "user_rows": 0,
+            "role_rows": 0
+        },
+        {
+            "roles": [
+                "editor"
+            ],
+            "direct": [
+                "create-posts"
+            ],
+            "inherited": [],
+            "combined": [
+                "create-posts"
+            ],
+            "can": true,
+            "any": false,
+            "access": false,
+            "has_role": true,
+            "user_rows": 1,
+            "role_rows": 0
+        },
+        {
+            "roles": [
+                "editor"
+            ],
+            "direct": [
+                "create-posts"
+            ],
+            "inherited": [
+                "create-posts"
+            ],
+            "combined": [
+                "create-posts"
+            ],
+            "can": true,
+            "any": true,
+            "access": true,
+            "has_role": true,
+            "user_rows": 1,
+            "role_rows": 1
+        },
+        {
+            "roles": [
+                "editor"
+            ],
+            "direct": [],
+            "inherited": [
+                "create-posts"
+            ],
+            "combined": [
+                "create-posts"
+            ],
+            "can": true,
+            "any": true,
+            "access": true,
+            "has_role": true,
+            "user_rows": 0,
+            "role_rows": 1
+        },
+        {
+            "roles": [
+                "editor"
+            ],
+            "direct": [],
+            "inherited": [],
+            "combined": [],
+            "can": false,
+            "any": false,
+            "access": false,
+            "has_role": true,
+            "user_rows": 0,
+            "role_rows": 0
+        },
+        {
+            "roles": [
+                "editor"
+            ],
+            "direct": [
+                "create-posts",
+                "create-posts"
+            ],
+            "inherited": [],
+            "combined": [
+                "create-posts"
+            ],
+            "can": true,
+            "any": false,
+            "access": false,
+            "has_role": true,
+            "user_rows": 2,
+            "role_rows": 0
+        },
+        {
+            "roles": [
+                "editor"
+            ],
+            "direct": [],
+            "inherited": [
+                "create-posts",
+                "create-posts"
+            ],
+            "combined": [
+                "create-posts"
+            ],
+            "can": true,
+            "any": true,
+            "access": true,
+            "has_role": true,
+            "user_rows": 0,
+            "role_rows": 2
+        },
+        {
+            "roles": [
+                "editor"
+            ],
+            "direct": [
+                "view-article",
+                "update-posts"
+            ],
+            "inherited": [
+                "viewAny-posts",
+                "view-posts",
+                "create-posts",
+                "update-posts",
+                "delete-posts"
+            ],
+            "combined": [
+                "view-article",
+                "update-posts",
+                "viewAny-posts",
+                "view-posts",
+                "create-posts",
+                "delete-posts"
+            ],
+            "can": true,
+            "any": true,
+            "access": true,
+            "has_role": true,
+            "user_rows": 2,
+            "role_rows": 5
+        }
+    ],
+    "revoked": 2,
+    "duplicates": [
+        true,
+        false,
+        true,
+        false
+    ],
+    "owns": [
+        false,
+        true
+    ],
+    "empty_scopes": [
+        3,
+        0
+    ]
+}
