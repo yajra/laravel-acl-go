@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Route access · Laravel ACL for Go</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/demo.css">
+  <script defer src="/demo.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap masthead">
+      <svg aria-hidden="true" width="28" height="32" viewBox="0 0 28 32" fill="none">
+        <path fill="currentColor" d="M14 0 27 5v10q0 10-13 17Q1 25 1 15V5Z"/>
+        <path stroke="white" stroke-width="2.5" d="m8 15 4 4 8-9"/>
+      </svg>
+      <strong>Laravel ACL <span>for Go</span></strong>
+      <small>Local demo · SQLite</small>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>Route access</h1>
+    <p>Switch profiles to see how the same four routes handle different grants.</p>
+    <form method="post" aria-label="Session profile">
+      {{csrfField}}
+      <button formaction="/sessions/guest" aria-pressed="{{eq .Profile "Guest"}}">
+        <strong>Guest</strong><span>Signed out</span>
+      </button>
+      <button formaction="/sessions/contributor" aria-pressed="{{eq .Profile "Contributor"}}">
+        <strong>Contributor</strong><span>Direct permission</span>
+      </button>
+      <button formaction="/sessions/editor" aria-pressed="{{eq .Profile "Editor"}}">
+        <strong>Editor</strong><span>Inherited permissions</span>
+      </button>
+    </form>
+    <p class="explanation">{{if aclRole "guest"}}Guests have no grants here. Sign in as Contributor to try a direct grant.
+      {{else if aclCanAtLeast "create-posts"}}The <code>editor</code> role grants <code>create-posts</code> and <code>update-posts</code>. All four checks can pass.
+      {{else if aclCan "create-posts"}}A direct <code>create-posts</code> grant passes the Gate. <code>RequireAnyPermission</code> only checks role grants.
+      {{else}}This profile has no permission to create posts.{{end}}</p>
+    <noscript>Enable JavaScript to run the route checks.</noscript>
+    <section class="results" aria-label="Route checks">
+      <div class="checks">
+        <div class="heading"><h2>Protected routes</h2><span id="summary" role="status"></span></div>
+        <div class="list">
+          <button data-path="/checks/role" aria-pressed="false" aria-controls="response">
+            <span><code>RequireRole</code>Member of the editor role</span><b>…</b>
+          </button>
+          <button data-path="/checks/permission" aria-pressed="true" aria-controls="response">
+            <span><code>RequirePermission</code>Can create posts</span><b>…</b>
+          </button>
+          <button data-path="/checks/any" aria-pressed="false" aria-controls="response">
+            <span><code>RequireAnyPermission</code>Inherits create or update access</span><b>…</b>
+          </button>
+          <button data-path="/checks/authorize" aria-pressed="false" aria-controls="response">
+            <span><code>auth.Authorize</code>Can create posts via acl.Ability</span><b>…</b>
+          </button>
+        </div>
+      </div>
+      <div id="response" aria-live="polite" aria-atomic="true">
+        <div class="heading"><h2>Response</h2><span id="status"></span></div>
+        <div class="terminal">
+          <code id="endpoint"></code>
+          <pre id="body">Checking access…</pre>
+        </div>
+      </div>
+    </section>
+    <p class="hint">Select a route to inspect its HTTP response. Restart the example to reset the database.</p>
+  </main>
+</body>
+</html>

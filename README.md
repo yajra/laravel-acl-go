@@ -6,6 +6,10 @@ Install with `go get github.com/yajra/laravel-acl-go@main`. Import `"github.com/
 
 Create permissions with `posts, err := acl.CreateResource(ctx, "Posts")`. The first call returns five rows from `viewAny-posts` through `delete-posts`. Subsequent calls only return new permissions. For individual roles and permissions use `model.Create`, `model.Update` and `model.Delete`. After a successful commit these refresh the metadata in `acl.From(ctx).Catalog(ctx)`. Run `acl.From(ctx).RefreshCatalog(ctx)` after a bulk or raw SQL edit.
 
+## Run the SQLite example
+
+From the checkout, run `cd examples/sqlite` followed by `GOWORK=off go run .`. Open [the local application](http://127.0.0.1:18352/) and choose Guest, Contributor or Editor. Select a route to see its HTTP status and response. The demo uses Laravel sessions, two passwordless local sign-ins and a fresh in-memory database on each start. Keep it on the loopback interface.
+
 ## Memberships and grants
 
 Use `acl.User(id)` for a user from your application. Attach roles with `acl.AttachRole(ctx, user, role)`, then grant a slug with `acl.GrantPermission(ctx, role, "create-posts")`. To grant it directly, pass the user instead of the role. Both functions also accept an integer ID, slug or named string constant as their last required argument.
