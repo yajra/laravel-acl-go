@@ -45,8 +45,19 @@ func (s *Service) Can(ctx context.Context, ability string, args ...any) (bool, e
 // Any checks Gate abilities, including direct grants. It differs from
 // Access.CanAtLeast, which only examines grants inherited from roles.
 func (s *Service) Any(ctx context.Context, abilities ...string) (bool, error) {
+	id := userID(auth.ID(ctx))
+	if id == 0 || len(abilities) == 0 {
+		return false, nil
+	}
+	rows, err := s.Catalog(ctx)
+	if err != nil {
+		return false, err
+	}
 	for _, ability := range abilities {
-		ok, err := s.Can(ctx, ability)
+		if ability == "" {
+			continue
+		}
+		ok, err := s.allows(ctx, rows, id, ability)
 		if err != nil || ok {
 			return ok, err
 		}
@@ -63,6 +74,10 @@ func (s *Service) Allows(ctx context.Context, id int64, ability string, args ...
 	if err != nil {
 		return false, err
 	}
+	return s.allows(ctx, rows, id, ability, args...)
+}
+
+func (s *Service) allows(ctx context.Context, rows []Permission, id int64, ability string, args ...any) (bool, error) {
 	// As with Gate::define, the last definition of an ability wins.
 	for _, p := range slices.Backward(rows) {
 		if strings.Contains(p.Slug, "@") {

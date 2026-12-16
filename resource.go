@@ -10,6 +10,11 @@ import (
 	"go.laravel.com/str"
 )
 
+// The first successful insert refreshes the entire resource after commit.
+// Only skip the redundant ACL refresh for each subsequent permission. Host
+// listeners still receive every Created event.
+type batchedSlug struct{}
+
 // CreateResource inserts the five standard permissions in PHP action order.
 // Existing slugs are skipped, and only newly inserted models are returned.
 // By default the permissions are not marked as system permissions.
@@ -23,7 +28,12 @@ func CreateResource(ctx context.Context, resource string, system ...bool) ([]Per
 		for _, a := range actions {
 			p := Permission{Name: a.title + " " + group, Slug: a.prefix + "-" + slug, Resource: group, System: len(system) > 0 && system[0]}
 			// A savepoint lets PostgreSQL continue after a duplicate slug.
-			err := db.Transaction(ctx, func(ctx context.Context) error { return model.Create(ctx, &p) })
+			err := db.Transaction(ctx, func(ctx context.Context) error {
+				if len(created) > 0 {
+					ctx = context.WithValue(ctx, batchedSlug{}, p.Slug)
+				}
+				return model.Create(ctx, &p)
+			})
 			if db.IsUniqueViolation(err) {
 				continue
 			}

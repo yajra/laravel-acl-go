@@ -259,7 +259,14 @@ func TestCatalogHonorsCancellation(t *testing.T) {
 }
 
 func TestCatalogIsolatedOnNamedConnection(t *testing.T) {
+	t.Run("additional", func(t *testing.T) { checkNamedCatalog(t, "") })
+	t.Run("named default", func(t *testing.T) { checkNamedCatalog(t, "tenant") })
+}
+
+func checkNamedCatalog(t *testing.T, defaultName string) {
+	t.Helper()
 	c := committedApp(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
+		o.Config.Database.Default = defaultName
 		o.Config.Database.Connections = map[string]config.Connection{"tenant": {URL: "sqlite::memory:"}}
 	}))
 	ctx := c.Context()
@@ -281,6 +288,40 @@ func TestCatalogIsolatedOnNamedConnection(t *testing.T) {
 		check(t, err)
 		equal(t, len(rows), 5)
 		equal(t, rows[0].Resource, tc.want)
+	}
+}
+
+func TestResourceRefreshesOnceAfterCommit(t *testing.T) {
+	var loads, events int
+	client := committedApp(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
+		o.QueryListener = func(_ context.Context, q db.ExecutedQuery) {
+			sql := strings.ToLower(q.SQL)
+			if strings.HasPrefix(sql, "select ") && strings.Contains(sql, "permissions") && strings.Contains(sql, "order by") {
+				loads++
+			}
+		}
+		o.Listeners = []laravel.Listener{laravel.Listen(func(_ context.Context, _ model.Created[acl.Permission]) error {
+			events++
+			return nil
+		})}
+	}))
+	ctx := client.Context()
+	check(t, db.Transaction(ctx, func(tx context.Context) error {
+		_, err := acl.CreateResource(tx, "Posts")
+		equal(t, loads, 0)
+		equal(t, events, 0)
+		return err
+	}))
+	equal(t, events, 5)
+	equal(t, loads, 1)
+	_, err := acl.CreateResource(ctx, "Posts")
+	check(t, err)
+	equal(t, events, 5)
+	equal(t, loads, 1)
+	cached, ok, err := cache.Get[[]acl.Permission](ctx, "permissions.policies")
+	check(t, err)
+	if !ok || len(cached) != 5 {
+		t.Fatalf("resource catalog = %v, hit = %v", cached, ok)
 	}
 }
 

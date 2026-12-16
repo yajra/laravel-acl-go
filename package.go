@@ -44,8 +44,8 @@ func New(configure ...func(*Config)) *Package {
 // Service is scoped to one application. Grant and membership data stay in the database.
 type Service struct {
 	config           Config
-	otherConnections []string
-	catalogMu        sync.Mutex
+	namedConnections []string
+	catalogMu        sync.RWMutex
 }
 
 // From returns the service installed on the application carried by ctx.
@@ -82,13 +82,9 @@ func (p *Package) Register(app *laravel.Registrar) error {
 		}
 	}
 	cfg.Policies = maps.Clone(cfg.Policies)
-	service := &Service{config: cfg}
-	database := app.Config().Database
-	for name := range database.Connections {
-		if name != database.Default {
-			service.otherConnections = append(service.otherConnections, name)
-		}
-	}
+	// Laravel opens a separate pool for each named connection, even when
+	// DB_CONNECTION also supplies that connection's settings to the default.
+	service := &Service{config: cfg, namedConnections: slices.Collect(maps.Keys(app.Config().Database.Connections))}
 	app.Services(service)
 	app.ViewFuncs(service.viewFuncs)
 	if cfg.Migrations {
@@ -104,7 +100,12 @@ func (p *Package) Register(app *laravel.Registrar) error {
 // Laravel dispatches these listeners after the outer transaction commits.
 func listen[T any](app *laravel.Registrar, s *Service) {
 	app.Listeners(
-		laravel.Listen(func(ctx context.Context, _ model.Created[T]) error { return s.refresh(ctx) }),
+		laravel.Listen(func(ctx context.Context, e model.Created[T]) error {
+			if p, ok := any(e.Model).(Permission); ok && ctx.Value(batchedSlug{}) == p.Slug {
+				return nil
+			}
+			return s.refresh(ctx)
+		}),
 		laravel.Listen(func(ctx context.Context, _ model.Updated[T]) error { return s.refresh(ctx) }),
 		laravel.Listen(func(ctx context.Context, _ model.Deleted[T]) error { return s.refresh(ctx) }),
 	)

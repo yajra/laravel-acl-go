@@ -14,7 +14,7 @@ func (s *Service) cacheable(ctx context.Context) bool {
 	if !s.config.CacheEnabled {
 		return false
 	}
-	for _, name := range s.otherConnections {
+	for _, name := range s.namedConnections {
 		if db.From(db.Connection(ctx, name)).Pool() == db.From(ctx).Pool() {
 			return false
 		}
@@ -35,9 +35,20 @@ func (s *Service) Catalog(ctx context.Context) ([]Permission, error) {
 	if db.InTransaction(ctx) || !s.cacheable(ctx) {
 		return queryCatalog(ctx)
 	}
+	s.catalogMu.RLock()
+	rows, ok, err := cache.Get[[]Permission](ctx, s.config.CacheKey)
+	s.catalogMu.RUnlock()
+	if err == nil && ok && rows != nil {
+		return rows, nil
+	}
+	// Only cache misses need to serialize. A concurrent reader or model
+	// listener may already have populated the entry while we waited.
 	s.catalogMu.Lock()
 	defer s.catalogMu.Unlock()
-	rows, ok, err := cache.Get[[]Permission](ctx, s.config.CacheKey)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	rows, ok, err = cache.Get[[]Permission](ctx, s.config.CacheKey)
 	if err == nil && ok && rows != nil {
 		return rows, nil
 	}
@@ -65,12 +76,17 @@ func (s *Service) RefreshCatalog(ctx context.Context) error {
 }
 
 func (s *Service) refresh(ctx context.Context) error {
-	if !s.cacheable(ctx) {
+	if !s.config.CacheEnabled {
 		return nil
 	}
 	s.catalogMu.Lock()
 	defer s.catalogMu.Unlock()
+	// Named pools may point at the same physical database. Invalidate on
+	// writes, but only the application's primary pool can refill this key.
 	_ = cache.Forget(ctx, s.config.CacheKey)
+	if !s.cacheable(ctx) {
+		return nil
+	}
 	_, err := s.populate(ctx)
 	return err
 }

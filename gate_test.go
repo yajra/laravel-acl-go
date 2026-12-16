@@ -5,12 +5,14 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 
 	"github.com/yajra/laravel-acl-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -182,6 +184,79 @@ func TestRoleOnlyGate(t *testing.T) {
 	ok, err = s.Can(ctx, "create-posts")
 	check(t, err)
 	equal(t, ok, true)
+}
+
+func TestAnyReadsOneCatalogAndChecksLiveGrants(t *testing.T) {
+	var queries int
+	client := newApp(t, laraveltest.Env(map[string]string{"ACL_CACHE_ENABLED": "false"}), laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
+		o.QueryListener = func(_ context.Context, _ db.ExecutedQuery) { queries++ }
+	}))
+	ctx := client.Context()
+	ada, _, posts := createPostsFixture(t, ctx)
+	check(t, acl.GrantPermission(ctx, ada, posts[2]))
+	actor := auth.WithUser(ctx, signedIn(ada.ID))
+	s := acl.From(ctx)
+	queries = 0
+	ok, err := s.Any(ctx, "create-posts")
+	check(t, err)
+	equal(t, ok, false)
+	ok, err = s.Any(actor)
+	check(t, err)
+	equal(t, ok, false)
+	equal(t, queries, 0)
+	ok, err = s.Any(actor, "", "not-defined", "create-posts", "update-posts")
+	check(t, err)
+	equal(t, ok, true)
+	equal(t, queries, 2) // one catalog, one grant query
+	_, err = acl.RevokePermission(ctx, ada, posts[2])
+	check(t, err)
+	ok, err = s.Any(actor, "create-posts", "update-posts")
+	check(t, err)
+	equal(t, ok, false)
+}
+
+func TestConcurrentSubjectsAndRevocation(t *testing.T) {
+	client := committedApp(t)
+	ctx := client.Context()
+	ada, role, posts := createPostsFixture(t, ctx)
+	grace := addUser(t, ctx, "Grace")
+	check(t, acl.AttachRole(ctx, ada, role))
+	check(t, acl.GrantPermission(ctx, role, posts[2]))
+	check(t, acl.GrantPermission(ctx, grace, posts[1]))
+	s := acl.From(ctx)
+	check(t, cache.Forget(ctx, "permissions.policies"))
+	verify := func(revoked bool) {
+		var group sync.WaitGroup
+		for n := range 16 {
+			group.Go(func() {
+				user := ada
+				if n%2 != 0 {
+					user = grace
+				}
+				actor := auth.WithUser(ctx, signedIn(user.ID))
+				rows, err := s.Catalog(actor)
+				if err != nil || len(rows) != len(posts) || rows[2].Slug != "create-posts" {
+					t.Errorf("catalog for %d: %v, %v", user.ID, rows, err)
+					return
+				}
+				rows[2].Slug = "changed"
+				for ability, want := range map[string]bool{
+					"create-posts": user.ID == ada.ID && !revoked,
+					"view-posts":   user.ID == grace.ID,
+				} {
+					got, err := s.Can(actor, ability)
+					if err != nil || got != want {
+						t.Errorf("user %d, %s: %t, %v, want %t", user.ID, ability, got, err, want)
+					}
+				}
+			})
+		}
+		group.Wait()
+	}
+	verify(false)
+	_, err := acl.RevokeRole(ctx, ada, role)
+	check(t, err)
+	verify(true)
 }
 
 func TestPolicyHandlers(t *testing.T) {
