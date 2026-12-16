@@ -23,7 +23,9 @@ Open [127.0.0.1:18352](http://127.0.0.1:18352/) and switch profiles. Select any 
 
 ## Install in a Laravel application
 
-Use a current Go 1.27 patch. Until the first tag, install from `main` or substitute a commit hash for reproducibility.
+The library and example prefer Go 1.27.5. We observed an intermittent `database/sql` stall during migrations under the race detector on Go 1.27.0. Use a patched toolchain in your application too.
+
+Until the first tag, install from `main`. A Go proxy can briefly serve an earlier commit after a push. Replace `main` with a commit hash to install a specific revision.
 
 ```sh
 go get github.com/yajra/laravel-acl-go@main

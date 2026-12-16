@@ -2,6 +2,8 @@ module github.com/yajra/laravel-acl-go
 
 go 1.27
 
+toolchain go1.27.5
+
 require go.laravel.com v0.3.0
 
 require (

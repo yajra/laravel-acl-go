@@ -2,6 +2,8 @@ module example.com/acl-demo
 
 go 1.27
 
+toolchain go1.27.5
+
 require (
 	github.com/yajra/laravel-acl-go v0.0.0
 	go.laravel.com v0.3.0
