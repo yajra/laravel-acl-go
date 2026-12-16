@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yajra/laravel-acl-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
@@ -21,6 +20,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
+	"go.yajrabox.com/acl"
 )
 
 func check(t testing.TB, err error) {

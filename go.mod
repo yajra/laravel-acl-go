@@ -1,4 +1,4 @@
-module github.com/yajra/laravel-acl-go
+module go.yajrabox.com/acl
 
 go 1.27
 

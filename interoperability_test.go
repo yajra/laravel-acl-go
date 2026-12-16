@@ -4,10 +4,10 @@ import (
 	"os"
 	"testing"
 
-	"github.com/yajra/laravel-acl-go"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.yajrabox.com/acl"
 )
 
 // Exercise the PHP migrations and Eloquent rows as they stood after the last

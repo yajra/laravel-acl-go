@@ -9,7 +9,6 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/yajra/laravel-acl-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
@@ -19,6 +18,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+	"go.yajrabox.com/acl"
 )
 
 type identity struct{ id string }

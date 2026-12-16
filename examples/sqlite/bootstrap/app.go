@@ -6,13 +6,13 @@ import (
 	"embed"
 	"io/fs"
 
-	"github.com/yajra/laravel-acl-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
+	"go.yajrabox.com/acl"
 )
 
 //go:embed views

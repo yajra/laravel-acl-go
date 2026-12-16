@@ -5,8 +5,8 @@ go 1.27
 toolchain go1.27.5
 
 require (
-	github.com/yajra/laravel-acl-go v0.0.0
 	go.laravel.com v0.3.0
+	go.yajrabox.com/acl v0.0.0
 )
 
 require (
@@ -50,4 +50,4 @@ require (
 	modernc.org/sqlite v1.62.0 // indirect
 )
 
-replace github.com/yajra/laravel-acl-go => ../..
+replace go.yajrabox.com/acl => ../..

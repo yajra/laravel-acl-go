@@ -5,11 +5,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/yajra/laravel-acl-go"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
 	"go.laravel.com/str"
+	"go.yajrabox.com/acl"
 )
 
 type User struct {

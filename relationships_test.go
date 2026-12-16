@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yajra/laravel-acl-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.yajrabox.com/acl"
 )
 
 type roleSlug string

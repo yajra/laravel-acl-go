@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yajra/laravel-acl-go/migrations"
 	laravel "go.laravel.com"
 	"go.laravel.com/model"
+	"go.yajrabox.com/acl/migrations"
 )
 
 // Config holds package settings. New reads environment defaults before applying overrides.

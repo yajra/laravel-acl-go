@@ -3,12 +3,12 @@ package bootstrap
 import (
 	_ "embed"
 
-	"github.com/yajra/laravel-acl-go"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+	"go.yajrabox.com/acl"
 )
 
 func routes(router *routing.Router, _ *config.Config) {

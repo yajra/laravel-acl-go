@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/yajra/laravel-acl-go"
+	"go.yajrabox.com/acl"
 )
 
 type state struct {
