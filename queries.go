@@ -9,21 +9,52 @@ import (
 // AccessFor reads direct and inherited permissions for one authenticated user.
 // The caller owns authentication and must supply a trusted user ID.
 func AccessFor(ctx context.Context, userID int64) (Access, error) {
-	ctx = db.Writer(ctx)
-	user := User(userID)
-	roles, err := RoleSlugs(ctx, user)
+	return accessFor(ctx, userID, false)
+}
+
+// Read one statement's snapshot even when a membership is being revoked.
+// Left joins keep roles without grants. A null membership denotes a direct grant.
+func accessFor(ctx context.Context, userID int64, roleOnly bool) (Access, error) {
+	type row struct {
+		MembershipID   *int64
+		RoleSlug       *string
+		GrantID        *int64
+		PermissionSlug *string
+	}
+	q := db.Table("role_user").
+		Join("roles", "roles.id", "=", "role_user.role_id").
+		LeftJoin("permission_role", "permission_role.role_id", "=", "role_user.role_id").
+		LeftJoin("permissions", "permissions.id", "=", "permission_role.permission_id").
+		WhereEq("role_user.user_id", userID).
+		Select("role_user.id as membership_id", "roles.slug as role_slug",
+			"permission_role.id as grant_id", "permissions.slug as permission_slug")
+	if !roleOnly {
+		direct := db.Table("permission_user").
+			Join("permissions", "permissions.id", "=", "permission_user.permission_id").
+			WhereEq("permission_user.user_id", userID).
+			SelectRaw("NULL, NULL").Select("permission_user.id", "permissions.slug")
+		q = q.UnionAll(direct)
+	}
+	rows, err := q.OrderBy("membership_id").OrderBy("grant_id").Get[row](db.Writer(ctx))
 	if err != nil {
 		return Access{}, err
 	}
-	direct, err := PermissionSlugs(ctx, user)
-	if err != nil {
-		return Access{}, err
+	a := Access{authenticated: true}
+	var previous *int64
+	for _, r := range rows {
+		if r.MembershipID == nil {
+			a.direct = append(a.direct, *r.PermissionSlug)
+			continue
+		}
+		if previous == nil || *previous != *r.MembershipID {
+			a.roles = append(a.roles, *r.RoleSlug)
+			previous = r.MembershipID
+		}
+		if r.PermissionSlug != nil {
+			a.inherited = append(a.inherited, *r.PermissionSlug)
+		}
 	}
-	inherited, err := inheritedPermissions(ctx, userID)
-	if err != nil {
-		return Access{}, err
-	}
-	return NewAccess(roles, direct, inherited), nil
+	return a, nil
 }
 
 func inheritedPermissions(ctx context.Context, userID int64) ([]string, error) {

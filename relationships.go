@@ -219,13 +219,29 @@ func syncLinks[M, K any](ctx context.Context, owner M, p pivot, relation string,
 			}
 			ids = append(ids, id)
 		}
-		if len(detaching) > 0 && !detaching[0] {
-			held, err := p.rows().Pluck[int64](tx, p.related)
-			if err != nil {
-				return empty, err
-			}
-			ids = append(ids, held...)
+		if len(detaching) == 0 || detaching[0] {
+			return model.Sync(tx, &owner, relation, ids)
 		}
-		return model.Sync(tx, &owner, relation, ids)
+		// Never pass an earlier snapshot of unrelated links to a replacing
+		// sync. A concurrent grant or revocation must stay untouched.
+		held, err := p.rows().WhereIn(p.related, ids).Pluck[int64](tx, p.related)
+		if err != nil {
+			return empty, err
+		}
+		seen := make(map[int64]bool, len(held))
+		for _, id := range held {
+			seen[id] = true
+		}
+		changes := model.Changes[int64]{Attached: []int64{}, Detached: []int64{}, Updated: []int64{}}
+		for _, id := range ids {
+			if !seen[id] {
+				seen[id] = true
+				changes.Attached = append(changes.Attached, id)
+			}
+		}
+		if err := model.Attach(tx, &owner, relation, changes.Attached...); err != nil {
+			return empty, err
+		}
+		return changes, nil
 	})
 }

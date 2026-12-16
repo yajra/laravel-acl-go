@@ -34,11 +34,7 @@ func (s *Service) Current(ctx context.Context) (Access, error) {
 	if id == 0 {
 		return NewAccess(nil, nil, nil), nil
 	}
-	a, err := AccessFor(ctx, id)
-	if s.config.RoleOnly {
-		a.direct = nil
-	}
-	return a, err
+	return accessFor(ctx, id, s.config.RoleOnly)
 }
 
 // Can checks a Gate ability on the current authenticated user. Guests are denied.

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/yajra/laravel-acl-go"
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -53,12 +54,16 @@ func replay(t *testing.T, client *laraveltest.Client) {
 	check(t, err)
 	user, role, posts := createPostsFixture(t, ctx)
 	check(t, acl.AttachRole(ctx, user, role))
+	actor := client.ActingAs(signedIn(user.ID)).Context()
 	observe := func(i int) {
 		t.Helper()
 		want := c.States[i]
 		a, err := acl.AccessFor(ctx, user.ID)
 		check(t, err)
 		checkAccess(t, a, want)
+		allowed, err := acl.From(actor).Can(actor, "create-posts")
+		check(t, err)
+		equal(t, allowed, want.Can)
 		userRows, err := db.Table("permission_user").WhereEq("user_id", user.ID).Count(ctx)
 		check(t, err)
 		roleRows, err := db.Table("permission_role").WhereEq("role_id", role.ID).Count(ctx)
@@ -98,6 +103,35 @@ func replay(t *testing.T, client *laraveltest.Client) {
 	check(t, acl.GrantPermissionBySlug(ctx, user, "update-posts", "view-article"))
 	observe(7)
 	client.AssertNothingReported()
+}
+
+func TestSnapshotReadsOrderedPivotsInOneStatement(t *testing.T) {
+	var queries []string
+	client := newApp(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
+		o.QueryListener = func(_ context.Context, q db.ExecutedQuery) { queries = append(queries, q.SQL) }
+	}))
+	ctx := client.Context()
+	user, editor, posts := createPostsFixture(t, ctx)
+	empty := addRole(t, ctx, "empty")
+	for _, r := range []acl.Role{empty, editor, editor} {
+		check(t, acl.AttachRole(ctx, user, r))
+	}
+	for _, p := range []acl.Permission{posts[2], posts[0]} {
+		check(t, acl.GrantPermission(ctx, editor, p))
+	}
+	for _, p := range []acl.Permission{posts[4], posts[2], posts[2]} {
+		check(t, acl.GrantPermission(ctx, user, p))
+	}
+	queries = nil
+	a, err := acl.AccessFor(ctx, user.ID)
+	check(t, err)
+	equal(t, a.RoleSlugs(), []string{"empty", "editor", "editor"})
+	equal(t, a.RolePermissions(), []string{"create-posts", "viewAny-posts", "create-posts", "viewAny-posts"})
+	equal(t, a.DirectPermissions(), []string{"delete-posts", "create-posts", "create-posts"})
+	equal(t, a.Permissions(), []string{"delete-posts", "create-posts", "viewAny-posts"})
+	if len(queries) != 1 {
+		t.Fatalf("snapshot used %d statements: %v", len(queries), queries)
+	}
 }
 
 func TestStrictLookupsAndBulkOperations(t *testing.T) {
@@ -178,6 +212,10 @@ func TestSyncIsAtomic(t *testing.T) {
 	changes, err := acl.SyncRoles(ctx, u, []acl.Role{second, second}, false)
 	check(t, err)
 	equal(t, changes, model.Changes[int64]{Attached: []int64{second.ID}, Detached: []int64{}, Updated: []int64{}})
+	changes, err = acl.SyncRoles(ctx, u, []string{"writer", "editor", "writer"}, false)
+	check(t, err)
+	equal(t, changes, model.Changes[int64]{Attached: []int64{}, Detached: []int64{}, Updated: []int64{}})
+	client.AssertDatabaseCount("role_user", 2)
 	_, err = acl.SyncRoles(ctx, u, []int64{999999})
 	if err == nil {
 		t.Fatal("missing role accepted")
@@ -203,9 +241,17 @@ func TestSyncIsAtomic(t *testing.T) {
 	changes, err = acl.SyncPermissions(ctx, u, []string{"view-posts", "view-posts"})
 	check(t, err)
 	equal(t, changes.Attached, []int64{posts[1].ID})
+	changes, err = acl.SyncPermissions(ctx, u, []string{"create-posts", "create-posts"}, false)
+	check(t, err)
+	equal(t, changes.Attached, []int64{posts[2].ID})
+	_, err = acl.SyncPermissions(ctx, u, []int64{posts[0].ID, 999999}, false)
+	if err == nil {
+		t.Fatal("missing permission accepted during additive sync")
+	}
 	changes, err = acl.SyncPermissions(ctx, u, []int64{}, false)
 	check(t, err)
 	equal(t, len(changes.Detached), 0)
+	client.AssertDatabaseCount("permission_user", 2)
 	_, err = acl.SyncPermissions(ctx, u, []int64{})
 	check(t, err)
 	client.AssertDatabaseEmpty("permission_user")
