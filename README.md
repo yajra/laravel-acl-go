@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/yajra/laravel-acl-go/actions/workflows/ci.yml/badge.svg)](https://github.com/yajra/laravel-acl-go/actions/workflows/ci.yml)
 
-Manage roles, grant permissions directly or through a role, and authorize requests in [Laravel for Go](https://github.com/laravel/go-framework/tree/v0.3.0). This module ports [yajra/laravel-acl 13.1.0](https://github.com/yajra/laravel-acl/tree/636ef430ea64110f62c435ba65214592a07d079d) to Go 1.27 and `go.laravel.com v0.3.0`.
+Manage roles, grant permissions directly or through a role, and authorize requests in [Laravel for Go](https://github.com/laravel/go-framework/tree/v0.4.0). This module ports [yajra/laravel-acl 13.1.0](https://github.com/yajra/laravel-acl/tree/636ef430ea64110f62c435ba65214592a07d079d) to Go 1.27 and `go.laravel.com v0.4.0`.
 
 ## Try the example
 
@@ -25,10 +25,10 @@ Open [127.0.0.1:18352](http://127.0.0.1:18352/) and switch profiles. Select any 
 
 The library and example prefer Go 1.27.5. We observed an intermittent `database/sql` stall during migrations under the race detector on Go 1.27.0. Use a patched toolchain in your application too.
 
-Before the first release, `@latest` selects a commit from `main`. Use a commit hash in place of `latest` to pin a specific revision.
+Use ACL v0.2.x with Laravel v0.4.x. Applications on Laravel v0.3.0 should keep `go.yajrabox.com/acl@v0.1.0`.
 
 ```sh
-go get go.yajrabox.com/acl@latest
+go get go.yajrabox.com/acl@v0.2
 ```
 
 Import `"go.yajrabox.com/acl"` in [bootstrap/app.go](examples/sqlite/bootstrap/app.go). Its package name is `acl`. Append the package before creating the application or collecting migrations.
@@ -165,7 +165,7 @@ Set environment defaults or pass a `func(*acl.Config)` to `acl.New`. The applica
 | `ACL_CACHE_ENABLED` | `true` | Cache permission definitions |
 | `ACL_CACHE_KEY` | `permissions.policies` | Key in Laravel's default cache store |
 
-The Go catalog uses a configurable positive `Config.CacheTTL` of 24 hours. PHP uses `rememberForever`. Memberships and grants are read live from the writer. Open transactions read their own changes, and named connections bypass shared catalog reads. Model writes refresh the catalog after commit. After bulk or raw SQL changes to definitions, call `acl.From(ctx).RefreshCatalog(ctx)` and check its error. A rollback discards a scheduled refresh.
+The Go catalog uses a configurable positive `Config.CacheTTL` of 24 hours. PHP uses `rememberForever`. Memberships and grants are read live from the writer. Open transactions read their own changes. Only the default database shares the catalog cache, including when selected by its configured name. Other connections read their own catalogs. Model writes refresh the catalog after commit. After bulk or raw SQL changes to definitions, call `acl.From(ctx).RefreshCatalog(ctx)` and check its error. A rollback discards a scheduled refresh.
 
 ## Verification
 

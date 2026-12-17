@@ -95,9 +95,9 @@ func (p pivot) slugs(ctx context.Context, table string) ([]string, error) {
 func attach[M any](ctx context.Context, m M, relation string, id int64, attributes []db.Values) error {
 	switch len(attributes) {
 	case 0:
-		return model.Attach(ctx, &m, relation, id)
+		return model.AttachTo(ctx, &m, relation, id)
 	case 1:
-		return model.AttachWith(ctx, &m, relation, map[int64]db.Values{id: attributes[0]})
+		return model.AttachWith(ctx, &m, map[int64]db.Values{id: attributes[0]}, relation)
 	default:
 		return fmt.Errorf("acl: provide a single set of pivot attributes")
 	}
@@ -118,7 +118,7 @@ func RevokeRole[M RoleMember, K RoleKey](ctx context.Context, member M, role K) 
 	if err != nil {
 		return 0, err
 	}
-	return model.Detach(ctx, &member, "roles", id)
+	return model.DetachFrom(ctx, &member, "roles", id)
 }
 
 // RevokeRoleBySlug ignores missing slugs. Empty input removes nothing.
@@ -151,7 +151,7 @@ func RevokePermission[M PermissionTarget, K PermissionKey](ctx context.Context, 
 	if err != nil {
 		return 0, err
 	}
-	return model.Detach(ctx, &target, "permissions", id)
+	return model.DetachFrom(ctx, &target, "permissions", id)
 }
 
 func permissionIDs(column string, values []string) *db.Query {
@@ -164,7 +164,7 @@ func grantMatching[M PermissionTarget](ctx context.Context, target M, column str
 		if err != nil || len(ids) == 0 {
 			return err
 		}
-		return model.Attach(tx, &target, "permissions", ids...)
+		return model.AttachTo(tx, &target, "permissions", ids...)
 	})
 }
 
@@ -239,7 +239,7 @@ func syncLinks[M, K any](ctx context.Context, owner M, p pivot, relation string,
 				changes.Attached = append(changes.Attached, id)
 			}
 		}
-		if err := model.Attach(tx, &owner, relation, changes.Attached...); err != nil {
+		if err := model.AttachTo(tx, &owner, relation, changes.Attached...); err != nil {
 			return empty, err
 		}
 		return changes, nil

@@ -260,7 +260,7 @@ func TestCatalogHonorsCancellation(t *testing.T) {
 
 func TestCatalogIsolatedOnNamedConnection(t *testing.T) {
 	t.Run("additional", func(t *testing.T) { checkNamedCatalog(t, "") })
-	t.Run("named default", func(t *testing.T) { checkNamedCatalog(t, "tenant") })
+	t.Run("named default", func(t *testing.T) { checkNamedCatalog(t, "primary") })
 }
 
 func checkNamedCatalog(t *testing.T, defaultName string) {
@@ -268,6 +268,9 @@ func checkNamedCatalog(t *testing.T, defaultName string) {
 	c := committedApp(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
 		o.Config.Database.Default = defaultName
 		o.Config.Database.Connections = map[string]config.Connection{"tenant": {URL: "sqlite::memory:"}}
+		if defaultName != "" {
+			o.Config.Database.Connections[defaultName] = config.Connection{URL: "sqlite::memory:"}
+		}
 	}))
 	ctx := c.Context()
 	tenant := c.OnConnection("tenant").Context()
@@ -288,6 +291,14 @@ func checkNamedCatalog(t *testing.T, defaultName string) {
 		check(t, err)
 		equal(t, len(rows), 5)
 		equal(t, rows[0].Resource, tc.want)
+	}
+	cached, ok, err := cache.Get[[]acl.Permission](ctx, "permissions.policies")
+	check(t, err)
+	equal(t, ok, true)
+	equal(t, len(cached), 5)
+	equal(t, cached[0].Resource, "Posts")
+	if defaultName != "" {
+		c.OnConnection(defaultName).AssertDatabaseCount("permissions", 5)
 	}
 }
 

@@ -82,9 +82,14 @@ func (p *Package) Register(app *laravel.Registrar) error {
 		}
 	}
 	cfg.Policies = maps.Clone(cfg.Policies)
-	// Laravel opens a separate pool for each named connection, even when
-	// DB_CONNECTION also supplies that connection's settings to the default.
-	service := &Service{config: cfg, namedConnections: slices.Collect(maps.Keys(app.Config().Database.Connections))}
+	service := &Service{config: cfg}
+	// Laravel shares the default pool with its DB_CONNECTION alias.
+	database := app.Config().Database
+	for name := range database.Connections {
+		if name != database.Default {
+			service.namedConnections = append(service.namedConnections, name)
+		}
+	}
 	app.Services(service)
 	app.ViewFuncs(service.viewFuncs)
 	if cfg.Migrations {
