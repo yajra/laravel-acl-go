@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/yajra/laravel-acl-go/actions/workflows/ci.yml/badge.svg)](https://github.com/yajra/laravel-acl-go/actions/workflows/ci.yml)
 
-Manage roles, grant permissions directly or through a role, and authorize requests in [Laravel for Go](https://github.com/laravel/go-framework/tree/v0.4.0). This module ports [yajra/laravel-acl 13.1.0](https://github.com/yajra/laravel-acl/tree/636ef430ea64110f62c435ba65214592a07d079d) to Go 1.27 and `go.laravel.com v0.4.0`.
+Manage roles, grant permissions directly or through a role, and authorize requests in [Laravel for Go](https://github.com/laravel/go-framework/tree/v0.5.0). This module ports [yajra/laravel-acl 13.1.0](https://github.com/yajra/laravel-acl/tree/636ef430ea64110f62c435ba65214592a07d079d) to Go 1.27 and `go.laravel.com v0.5.0`.
 
 ## Try the example
 
@@ -25,7 +25,7 @@ Open [127.0.0.1:18352](http://127.0.0.1:18352/) and switch profiles. Select any 
 
 The library and example prefer Go 1.27.5. We observed an intermittent `database/sql` stall during migrations under the race detector on Go 1.27.0. Use a patched toolchain in your application too.
 
-Use ACL v0.2.x with Laravel v0.4.x. Applications on Laravel v0.3.0 should keep `go.yajrabox.com/acl@v0.1.0`.
+Use ACL v0.2.x with Laravel v0.5.x. Applications on Laravel v0.4.x should keep `go.yajrabox.com/acl@v0.1.0`.
 
 ```sh
 go get go.yajrabox.com/acl@v0.2
